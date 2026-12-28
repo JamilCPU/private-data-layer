@@ -12,7 +12,7 @@ import yaml
 
 DEFAULT_SECRET_HEADER = "X-Gateway-Secret"
 _GRANT_KINDS = ("headless", "interactive")
-_SCOPE_VERBS = ("read", "audit")  # v1 has no write scopes
+_SCOPE_VERBS = ("read", "audit")
 _NOT_UTF8 = (
     "not UTF-8 text (PowerShell '>' writes UTF-16; "
     "use Set-Content -Encoding utf8 or run the command in bash)"
@@ -164,6 +164,8 @@ def _grant(raw: dict[str, Any]) -> GrantConfig:
 
 
 def _check_scope(scope: str) -> None:
+    if scope == "nutrition:write":
+        return
     _, sep, verb = scope.rpartition(":")
     if not sep or verb not in _SCOPE_VERBS:
         allowed = " or ".join(f"<name>:{v}" for v in _SCOPE_VERBS)
@@ -181,6 +183,8 @@ def _validate(cfg: GatewayConfig) -> None:
     for name in sorted({n for n in grant_names if grant_names.count(n) > 1}):
         raise ConfigError(f"duplicate grant name {name!r}")
     for backend in cfg.backends:
+        if (backend.name == "nutritionlog") != (backend.scope == "nutrition:write"):
+            raise ConfigError("nutritionlog requires its dedicated nutrition:write scope")
         if backend.scope not in declared:
             raise ConfigError(f"backend {backend.name!r} uses undeclared scope {backend.scope!r}")
     for grant in cfg.grants:

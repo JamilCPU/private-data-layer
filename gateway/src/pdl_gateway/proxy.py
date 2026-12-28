@@ -79,11 +79,7 @@ class _CachedList:
 
 
 class _ToolCache:
-    """Per-backend read-only tool lists, refreshed lazily after ``ttl_s``.
-
-    Stale lists outlive failures. Tools declaring writes are filtered out on each refresh,
-    so they are neither listed nor callable.
-    """
+    """Cache approved tools. Only the dedicated nutrition writer may append entries."""
 
     def __init__(self, ttl_s: float, clock: Callable[[], float]) -> None:
         self._ttl_s = ttl_s
@@ -97,7 +93,20 @@ class _ToolCache:
         if cached is not None and now - cached.fetched_at < self._ttl_s:
             return cached.tools
         try:
-            tools = _read_only_tools(backend.name, await backend.list_tools())
+            offered = await backend.list_tools()
+            if backend.scope == "nutrition:write" or backend.name == "nutritionlog":
+                tools = tuple(
+                    t
+                    for t in offered
+                    if backend.name == "nutritionlog"
+                    and backend.scope == "nutrition:write"
+                    and t.name == "save_entry"
+                    and t.annotations is not None
+                    and t.annotations.readOnlyHint is False
+                    and t.annotations.destructiveHint is False
+                )
+            else:
+                tools = _read_only_tools(backend.name, offered)
         except BackendUnavailable as exc:
             if cached is None:
                 raise
@@ -113,7 +122,7 @@ def _expose(backend: str, tool: Tool) -> Tool:
         description=tool.description,
         inputSchema=tool.inputSchema,
         outputSchema=tool.outputSchema,
-        annotations=_READ_ONLY,
+        annotations=tool.annotations if backend == "nutritionlog" else _READ_ONLY,
     )
 
 

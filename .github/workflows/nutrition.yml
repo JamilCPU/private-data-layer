@@ -1,0 +1,19 @@
+name: nutrition
+on:
+  pull_request:
+    paths: ['servers/nutrition-mcp/**', '.github/workflows/nutrition.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: servers/nutrition-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --python 3.12
+      - run: uv run pytest --cov=ledger --cov=server --cov-fail-under=80
+      - run: uv run ruff check .
+      - run: docker build -t nutrition-test .

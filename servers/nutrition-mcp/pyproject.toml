@@ -1,0 +1,11 @@
+[project]
+name = "nutrition-mcp"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["mcp>=1.30,<2", "pydantic>=2.10,<3", "httpx>=0.27,<1", "psycopg[binary]>=3.2,<4", "uvicorn>=0.32", "tzdata"]
+
+[dependency-groups]
+dev = ["pytest", "ruff", "pytest-cov"]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
